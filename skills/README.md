@@ -52,6 +52,7 @@ them as plain directories, owned by whoever ships them.
 | Skill | What it does |
 | --- | --- |
 | `spec-driven-workflow` | Plan → Spec → Execute lifecycle for non-trivial features |
+| `project-memory` | Read/write a project's `.claude/MEMORY.md` — durable operational facts across sessions |
 
 ### Third-party — installed, never vendored
 
