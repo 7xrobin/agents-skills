@@ -83,7 +83,11 @@ pointer, leave it out and tell the user.
 
 Also on write:
 - Ensure `.claude/MEMORY.local.md` is gitignored (add the line if missing, at repo root `.gitignore`).
-- **Never commit or push memory files** — leave them in the working tree for the user to review.
+- **Commit memory files when it fits the work** — with the change that produced the fact, or as
+  their own `docs(memory):` commit. Run the scanner first: a tracked memory file is as public as
+  any other, and committing is the step that makes a mistake expensive to undo.
+- **Never push them unless asked.** Committing is local and reversible; pushing is outward-facing
+  and a fact that needs walking back is far cheaper to fix before it leaves the machine.
 - Creating `.claude/MEMORY.md` for the first time in a repo: say so in your response so the user
   knows a new tracked file appeared.
 
