@@ -57,6 +57,31 @@ past that, move the largest section to `.claude/memory/<topic>.md` and leave one
 
 Full section template and worked examples: `reference/template.md`.
 
+## Decision records — the deep store
+
+Projects using the `spec-driven-workflow` skill keep full decision records at
+`specs-flow/decisions/decision-NNN-<slug>.md`. These two stores answer different questions and
+must not be merged:
+
+| Store | Holds | Read when |
+|---|---|---|
+| `specs-flow/decisions/` | the immutable **why** — options, trade-offs, consequences, date; scoped to one feature | revisiting that choice |
+| `.claude/MEMORY.md` | what is **currently true**, one line per fact | start of every session |
+
+Rules:
+
+- A decision earns a memory line only when it constrains **unrelated** future work. Most do not.
+- **Ask the user before promoting one.** This file is loaded every session, so a generously
+  promoted line taxes all future work. Propose the exact line; let them approve or decline.
+- Write a **pointer, never a copy of the body**:
+  `- <standing rule> — see specs-flow/decisions/decision-NNN-<slug>.md`
+- When a decision is superseded, **edit the existing line in place**. Never append a second,
+  contradicting line — a self-contradicting memory file is worse than no memory file.
+- Flow is **one-way**: decisions → memory. Never copy memory entries back into decision records.
+
+When reading at the start of work, treat a pointer line as sufficient: follow it into
+`specs-flow/decisions/` only when the current task actually touches that decision.
+
 ## Safety — non-negotiable
 
 **Never write a secret value into any memory file**, including the gitignored one.
