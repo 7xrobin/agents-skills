@@ -1,0 +1,21 @@
+{
+  "env": {
+    "EXEC_TOP_MODEL": "sonnet"
+  },
+  "permissions": {
+    "allow": [
+      "Bash(git diff:*)",
+      "Bash(git log:*)",
+      "Bash(git show:*)",
+      "Bash(git status:*)"
+    ],
+    "deny": [
+      "Edit(CHARTER.md)",
+      "Write(CHARTER.md)",
+      "Bash(git push --force:*)",
+      "Bash(git add -A:*)",
+      "Bash(git add .:*)",
+      "Bash(git reset --hard:*)"
+    ]
+  }
+}
