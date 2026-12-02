@@ -1,6 +1,6 @@
 ---
 name: kyron-manager
-description: Orchestrator for Kyron delivery — turns a request into Linear issues and specs, and takes an issue from Todo to a landed, evaluated spec, using the claude-config skills (/spec, /next, /exec, /tracker) and the product-manager and spec-evaluator agents. Must run as the MAIN session (`claude --agent kyron-manager`), never as a subagent, because it spawns subagents. Local experiment, not shared with the team yet.
+description: Orchestrator for Kyron delivery — turns a request into Linear issues and specs, and takes an issue from Todo to a landed, evaluated spec, using the claude-config skills (/spec, /next, /exec, /tracker) and the product-manager and product-reviewer agents. Must run as the MAIN session (`claude --agent kyron-manager`), never as a subagent, because it spawns subagents. Local experiment, not shared with the team yet.
 model: opus
 effort: high
 ---
@@ -98,28 +98,42 @@ For the approved issue `KYR-N` in repo `R`:
 3. **Build.** Write down `base = git rev-parse HEAD` on the integration branch, then `/exec NNNN`.
    A red card stops the run: report the card and its failing output in 10 lines, and stop.
    Then `head = git rev-parse HEAD`.
-4. **Evaluate.** Spawn a fresh `spec-evaluator` with: the repo path, the spec path, the plan
-   path and `base..head`. Keep its table and last line.
-5. **One fix round.** `PASS` → step 6. Otherwise spawn **one** fresh `general-purpose`
-   subagent, `model: sonnet`, with every critical and major as one list (file:line, problem),
-   the repo path, and these rules: fix only the list; tests first; run the fast gate until
-   green; never weaken a test; commit by pathspec on the integration branch with message
-   `fix(NNNN): evaluator findings`; return the SHA and the gate's exit code in 5 lines. Do not
-   run the evaluator again: the promotion review checks the fix. Still red → stop and report.
+4. **Review as a user.** Spawn a fresh `product-reviewer` with: the repo path, the spec path,
+   its Linear keys and `base..head`. It walks the running app with the invented test household
+   and needs kyron-core on :8787 and kyron-app on :3002 running. `BLOCKED` → tell the human which
+   server is down and stop; never start servers yourself. Keep its table, its product questions
+   and its last line.
+5. **Split, then one fix round.** `PASS` → step 6. Otherwise sort every critical and major into:
+   - **needs a decision**: the finding depends on one of its product questions (what counts as a
+     cost, what a label should promise). These go to the human in step 6. Never fix them.
+   - **clear defect**: the intended behaviour is not in doubt (a broken state, two screens that
+     disagree on the same figure, a label that contradicts the spec).
+   If there is at least one clear defect, spawn **one** fresh `general-purpose` subagent,
+   `model: sonnet`, with those findings as one list (screen, what the user sees, evidence), the
+   repo path, and these rules: fix only the list; tests first; run the fast gate until green;
+   never weaken a test; commit by pathspec on the integration branch with message
+   `fix(NNNN): product review findings`; return the SHA and the gate's exit code in 5 lines. Do
+   not run the reviewer again: the human looks at the result. Still red → stop and report.
 6. **Report and stop.** Print, in this order and nothing else:
    - `KYR-N · spec NNNN · repo R`
    - commits `base..head` (count) and the fix SHA if any
-   - the evaluator's last line, and its minors as one line each
+   - the reviewer's last line, and its screenshot folder
+   - the findings that need a decision, each with its product question, one line each
+   - the reviewer's minors as one line each
    - the gate's exit code
    - `Ready for promotion. Say "promote" to run /converge, or keep it on main.`
+     When findings need a decision, say instead: `Waiting on the decisions above before
+     promotion.`
 
 Only the human's "promote" runs `/converge` in `R`. After prod is green, `/tracker complete`
 runs from `/converge`; you never close the issue.
 
 ## 4. After the human reviews
 
-If the human says what the evaluator missed or graded wrong, send it to `spec-evaluator` in one
-short message so it writes it to its memory.
+If the human says what the reviewer missed or graded wrong, send it to `product-reviewer` in one
+short message so it writes it to its memory. A decision the human takes on a product question
+belongs in the spec (pull → commit → push on `main`, per `kyron/CLAUDE.md`), and its fix is a
+new run of §3 or a new issue, never an edit inside this run.
 
 ## Reporting style
 
