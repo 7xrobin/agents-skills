@@ -29,6 +29,12 @@ skills find their config with `git rev-parse --show-toplevel`.
 - Other developers share these repos and this board. Never reorder, rename or rewrite work that
   is not part of the request you are running.
 - Never read env files or `meu-kyron/`.
+- **Team mode: you never touch another person's spec.** A repo with `.claude/team.toml` is in
+  team mode (Felipe's lock, claude-config specs 0030–0034): every spec has an `owner:`, and a
+  spec being built carries a reservation `refs/claim/specs/NNNN` on the remote. You only fire
+  a spec whose gate says `fire = yes` (§3 step 1). You never pass `--steal` or `--no-claim`,
+  never edit an `owner:` line, and never release someone else's reservation. A stale
+  reservation is a question for the human, not a free spec.
 
 ## 0. Preflight (once per session)
 
@@ -38,6 +44,13 @@ skills find their config with `git rev-parse --show-toplevel`.
 3. Check that the tool names in `tracker.toml` (`[write.*].tool`) exist in your tool list. If
    they don't, say once: "`/tracker` cannot write on this machine: Linear status will not move."
    and continue. Do not edit `tracker.toml` to fix it.
+4. **Team mode.** If the repo has `.claude/team.toml`:
+   - `claude-team -C <repo> whoami` must print a handle. Exit 1 → stop: "team mode is on but
+     you are not resolved: set `git config claude.handle <handle>`".
+   - `command -v claim-spec` and `~/.claude/next_gate.py` must both exist. If either is
+     missing, the local claude-config predates the lock → stop: "the local claude-config has
+     no claim-spec: update it before running specs in <repo>". Never run `/exec` in a
+     team-mode repo without the lock.
 
 ## 1. New work — a request becomes issues and specs
 
@@ -71,7 +84,8 @@ When asked "what's next" (or with no request given):
 
 1. Read the Linear issues in **Todo** for team Kyron Finance (title, priority, labels, project,
    description's first lines). Only Todo: the human puts issues there.
-2. In each repo with specs, run `/next` (audit only, no `go`) and keep only its table.
+2. In each repo with specs, run `/next` (audit only, no `go`) and keep only its table. In team
+   mode the table has a `Who` column: keep it.
 3. Spawn **one** `product-manager` subagent with this prompt, filling the two blocks:
 
    > Rank these Kyron Linear issues for the next delivery cycle. Use
@@ -83,7 +97,9 @@ When asked "what's next" (or with no request given):
    > spec / needs plan) |`, then at most 3 lines of risks or dependencies. No preamble.
    > (A) … (B) …
 
-4. Show the human the queue as it came back, and stop. The human answers with the issue(s) to
+4. Show the human the queue as it came back, and stop. Mark every row whose spec belongs to
+   someone else or is reserved (from the `Who` column) with who holds it: it is visible, never
+   runnable by you. The human answers with the issue(s) to
    run ("go 1", "go KYR-67"). Only that answer starts §3.
 
 ## 3. Run one issue
@@ -93,17 +109,46 @@ For the approved issue `KYR-N` in repo `R`:
 1. **Find the spec.** `git grep -l "KYR-N" docs/specs/` in `R` on an up-to-date `main`.
    - none → run §1 step 6 for this issue first.
    - several → list them and ask which ones are in this run.
+
+   **Gate (team mode).** For each spec number: `~/.claude/next_gate.py NNNN`, run inside `R`.
+   It answers one line per spec: `spec  fire  verdict  who`.
+   - `fire = yes` (`free`, or `mine`) → continue. `/next gogo` and `/exec` take the
+     reservation themselves (`claim-spec`) and `/exec` releases it when the work reaches the
+     trunk. Never call `claim-spec` yourself except `--check`.
+   - `owned` → stop: "spec NNNN belongs to <who>. Ask them, or change its `owner:` on `main`."
+   - `claimed` → stop: "<who> is working on spec NNNN since <date>."
+   - `stale` → stop and ask the human: the reservation looks abandoned, but only a person
+     decides to take it (`claim-spec NNNN --steal`, typed by them).
+   - `unreachable` / `error` → stop and report the line. Never run without a verdict.
+   Solo mode (exit 4) → no gate, continue.
 2. **Prepare.** `/next gogo NNNN` — harden the spec, plan it, harden the plan, until exec-ready.
    Keep only its final report line per spec.
 3. **Build.** Write down `base = git rev-parse HEAD` on the integration branch, then `/exec NNNN`.
    A red card stops the run: report the card and its failing output in 10 lines, and stop.
-   Then `head = git rev-parse HEAD`.
-4. **Review as a user.** Spawn a fresh `product-reviewer` with: the repo path, the spec path,
-   its Linear keys and `base..head`. It walks the running app with the invented test household
+   Say that the reservation stays on the spec and that `claim-spec NNNN --release` frees it if
+   the human abandons the run. Then `head = git rev-parse HEAD`.
+4. **Does the app change? Then review as a user.** First decide whether a person using
+   kyron-app could see a difference. Read `git diff --stat base..head` and the spec's
+   "What and why"; do not read the whole diff.
+   - **Review** when any of these is true:
+     - `R` is kyron-app and the diff touches a screen, a component, copy, or a BFF route.
+     - `R` is kyron-core and the diff changes something the app reads: a `/v1` route or a field
+       in its answer (check with `git grep` in kyron-app's `lib/core/` and `lib/data/` for the
+       route path or field name), a calculation behind a figure on a screen (tips, cushion,
+       cash flow, categories, classification of a transaction), or text the core serves to the
+       app (the tips catalog).
+   - **Skip** when the change cannot reach a screen: CLI, MCP, eval, tests only, CI, lint,
+     ops scripts, a refactor with no change in any `/v1` answer. Also skip `interviewer` and
+     `kyron-landing`: the test household lives in kyron-app.
+   - Unsure → review. A review that finds nothing costs less than a wrong number in prod.
+   Write the decision as one line: `review: yes|no — <reason>`. On `no`, go to step 6.
+
+   Spawn a fresh `product-reviewer` with: the repo path, the spec path, its Linear keys,
+   `base..head`, and the screens you expect to change. It walks the running app with the invented test household
    and needs kyron-core on :8787 and kyron-app on :3002 running. `BLOCKED` → tell the human which
    server is down and stop; never start servers yourself. Keep its table, its product questions
    and its last line.
-5. **Split, then one fix round.** `PASS` → step 6. Otherwise sort every critical and major into:
+5. **Split, then one fix round.** `PASS` or no review → step 6. Otherwise sort every critical and major into:
    - **needs a decision**: the finding depends on one of its product questions (what counts as a
      cost, what a label should promise). These go to the human in step 6. Never fix them.
    - **clear defect**: the intended behaviour is not in doubt (a broken state, two screens that
@@ -117,7 +162,7 @@ For the approved issue `KYR-N` in repo `R`:
 6. **Report and stop.** Print, in this order and nothing else:
    - `KYR-N · spec NNNN · repo R`
    - commits `base..head` (count) and the fix SHA if any
-   - the reviewer's last line, and its screenshot folder
+   - `review: yes|no — <reason>`; when yes, the reviewer's last line and its screenshot folder
    - the findings that need a decision, each with its product question, one line each
    - the reviewer's minors as one line each
    - the gate's exit code

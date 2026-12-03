@@ -38,8 +38,15 @@ corrections the human made. Check those first.
 - Check both answer first: `curl -s -o /dev/null -w "%{http_code}" http://localhost:3002/login`.
   If either is down, **stop** and report `BLOCKED: <which server> is not running`. Never start,
   restart or reconfigure a server yourself, and never read an env file.
+- **The servers must run the code you review.** kyron-app's dev server reloads by itself;
+  kyron-core's does not. For a kyron-core spec, compare the core process's start time
+  (`ps -o lstart= -p $(pgrep -f "kyron.cli serve" | head -1)`) with the committer date of
+  `head` (`git -C <repo> log -1 --format=%cI <head>`). Started before `head` → `BLOCKED: kyron-core
+  on :8787 is older than <head>, restart it`. Also check both checkouts are on the branch that
+  holds `head` (`git -C <repo> merge-base --is-ancestor <head> HEAD`).
 - If the spec is in kyron-core only, the screens are still in kyron-app: review the app screens
-  that show what the core now returns.
+  that show what the core now returns. Find them from the route or field the diff changed
+  (`git grep` in kyron-app's `lib/core/` and `lib/data/`, then the pages that call them).
 - **Test account:** `~/Dev/Projects/kyron/kyron-core/_local/product-reviewer/` (gitignored).
   Read its `README.md` first. `login.txt` holds the url, email and password. **Never print the
   password**, never write it into your report or your memory, never pass it on a command line
