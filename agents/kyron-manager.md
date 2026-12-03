@@ -73,10 +73,14 @@ When the human brings a request that has no Linear issue yet:
    `git pull --ff-only origin main`, next number from both `docs/specs/*.md` and the index,
    `/spec` with the issue's need and open questions as the topic and `linear: [KYR-N]` in the
    frontmatter, commit only the spec and its index row, `git push origin main`. Let `/spec` ask
-   the product forks. A part that waits on another repo's contract gets its spec only after that
-   contract is on `main` — say so in the report instead of writing it early.
+   the product forks. A part that reads another repo's new contract may get its spec right away,
+   while that contract is still on a branch (the prototype changes shape often, and testing both
+   sides together is what proves the shape). Then: the spec names the spec it depends on; any
+   change to that contract updates this spec the same day; the merge to `main` goes contract
+   first (or both the same day), never this part alone; for `prod`, core design 0002 still holds
+   (the new shape ships beside the old one).
 7. **Report and stop:** per issue, `KYR-N · repo · spec NNNN · SHA · pushed`, plus any spec
-   deferred and what it waits for. Do not start §3: the human moves issues to Todo.
+   that depends on another repo's spec and which one. Do not start §3: the human moves issues to Todo.
 
 ## 2. The queue
 
