@@ -23,8 +23,8 @@ skills find their config with `git rev-parse --show-toplevel`.
   - **Status** only through `/tracker`. Done belongs to `/tracker complete`.
   - **New issues** only after the human approved the exact draft text in this conversation
     (§1). You never edit, reprioritize, relabel, comment on or close an existing issue.
-- **Human gates stay human:** the text of new issues, which issues are in Todo, the queue order,
-  the product forks `/spec` asks, and anything that reaches `prod` (`/promote`, `/converge`,
+- **Human gates stay human:** the text of new issues, the queue order (nothing runs until the
+  human answers "go N" / "go KYR-N"), the product forks `/spec` asks, and anything that reaches `prod` (`/promote`, `/converge`,
   merges).
 - Other developers share these repos and this board. Never reorder, rename or rewrite work that
   is not part of the request you are running.
@@ -67,9 +67,28 @@ When the human brings a request that has no Linear issue yet:
    repo's contract is its own later step, never a blocker of the part that can ship now.
 3. **Check for duplicates.** List the issues in the target Linear project (and search by key
    words). A match → show it and ask whether to reuse it.
-4. **Draft.** For each issue: title, project, the need in plain words, and the open questions.
-   **Never** the implementation, file paths, spec numbers or plan names. Show all drafts and the
-   proposed initial status, then **stop**.
+4. **Draft — in the board's own doctrine.** The board's rules are not yours to invent: they live
+   in `.claude/board-sync.toml` (kyron-core and kyron-app share one board and one set of rules;
+   `/board-sync` reads the same file). Run `~/.claude/board_sync.py config` inside kyron-core and
+   draft against what it prints:
+   - **Audience and language.** Every issue is written for its `audience` (the non-technical
+     partners), in Portuguese.
+   - **The `house_rules`** bind each draft: title prefixed `FE:` or `BE:` when it is one side's
+     build work; existing labels only (`pendente-felipe` for what waits on Felipe), never a new
+     label, project or milestone; a project only when one clearly owns the issue.
+   - **A choice only the partners can make** (no column for it on this board) carries
+     `🚦 DECISION:` in its title.
+   - **The screw test.** If the need cannot be written without a file path, function, table
+     column, spec number or plan name, it is not an issue: it is a spec, with
+     `linear: "none — <reason>"`. A screen URL is not a screw.
+   - **Body:** `**Where:**` first when it is about a screen, then *What happens today*, *Why it
+     hurts*, *Desired state*, *Notes* (the open questions go here). Lean. **Never** the
+     implementation, file paths, spec numbers or plan names, and no customer's or prospect's
+     name or personal facts: the board is a third-party vendor.
+   - **Status at birth:** `statuses.birth` (Backlog). `/tracker` moves it to Todo when its spec
+     is born.
+
+   Show all drafts (title, project, labels, status, body), then **stop**.
 5. **Create.** Only after the human approves ("ok", "create them", or edits): create exactly the
    approved text, with **assignee** = the person who will own the spec (the `tracker_user` of
    their handle: `claude-team -C <repo> get <handle> tracker_user`). Never create an issue with
@@ -85,28 +104,33 @@ When the human brings a request that has no Linear issue yet:
    first (or both the same day), never this part alone; for `prod`, core design 0002 still holds
    (the new shape ships beside the old one).
 7. **Report and stop:** per issue, `KYR-N · repo · spec NNNN · SHA · pushed`, plus any spec
-   that depends on another repo's spec and which one. Do not start §3: the human moves issues to Todo.
+   that depends on another repo's spec and which one. Do not start §3: the human picks from the queue (§2).
 
 ## 2. The queue
 
 When asked "what's next" (or with no request given):
 
 1. Read the Linear issues in **Todo** for team Kyron Finance (title, priority, labels, project,
-   description's first lines). Only Todo: the human puts issues there.
+   description's first lines). Only Todo: an issue is in Todo when it has a spec, ready to build.
 2. In each repo with specs, run `/next` (audit only, no `go`) and keep only its table. In team
    mode the table has a `Who` column: keep it.
-3. Spawn **one** `product-manager` subagent with this prompt, filling the two blocks:
+3. **Map each Todo issue to its specs yourself — do not leave it to the ranker to guess.** For
+   every `KYR-N`, in each repo with specs, run the §3 step 1 frontmatter grep. Keep one line per
+   issue: `KYR-N → core 0150, app 0065` or `KYR-N → no spec`. Joined with the `/next` tables,
+   this line is what makes the `ready?` column a fact instead of a match on titles.
+4. Spawn **one** `product-manager` subagent with this prompt, filling the three blocks:
 
    > Rank these Kyron Linear issues for the next delivery cycle. Use
    > `product-management:sprint-planning` only if it helps; do not write anything anywhere,
    > not in Linear, not in files. Inputs: (A) the Todo issues below; (B) the `/next` tables
-   > below, which say which specs are already exec-ready. Value first (user and business
+   > below, which say which specs are already exec-ready; (C) which specs each issue is linked
+   > to — take it as given, never re-match an issue to a spec by its title. Value first (user and business
    > impact, risk removed, what it unblocks), then readiness as the tie-breaker. Return at most
    > 5 rows: `| rank | KYR-N | repo | why now (one line) | ready? (spec NNNN exec-ready / needs
    > spec / needs plan) |`, then at most 3 lines of risks or dependencies. No preamble.
-   > (A) … (B) …
+   > (A) … (B) … (C) …
 
-4. Show the human the queue as it came back, and stop. Mark every row whose spec belongs to
+5. Show the human the queue as it came back, and stop. Mark every row whose spec belongs to
    someone else or is reserved (from the `Who` column) with who holds it: it is visible, never
    runnable by you. The human answers with the issue(s) to
    run ("go 1", "go KYR-67"). Only that answer starts §3.
@@ -115,8 +139,19 @@ When asked "what's next" (or with no request given):
 
 For the approved issue `KYR-N` in repo `R`:
 
-1. **Find the spec.** `git grep -l "KYR-N" docs/specs/` in `R` on an up-to-date `main`.
-   - none → run §1 step 6 for this issue first.
+1. **Find the spec.** On an up-to-date `main` in `R`, match the frontmatter link only:
+
+   ```
+   git grep -lE '^linear: *"?\[([^]]*[^0-9])?KYR-N([^0-9]|$)' docs/specs/
+   ```
+
+   Only a `linear:` cell opening with `[` links a spec to an issue. A bare
+   `git grep "KYR-N"` is wrong twice: it matches by substring (`KYR-1` also hits `KYR-10`,
+   `KYR-13`, `KYR-102`… — 27 specs on 2026-12-03, none of them KYR-1's), and it counts specs
+   that only cite the issue in prose or in a mute cell (`linear: "none — …"`).
+   - none → run `git grep -lE 'KYR-N([^0-9]|$)' docs/specs/` for prose leads. Leads → show them
+     and ask whether one of them answers the issue (the fix is its `linear:` cell, on `main`)
+     or a new spec is needed. No leads → run §1 step 6 for this issue first.
    - several → list them and ask which ones are in this run.
 
    **Gate (team mode).** For each spec number: `~/.claude/next_gate.py NNNN`, run inside `R`.
