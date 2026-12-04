@@ -39,18 +39,53 @@ corrections the human made. Check those first.
   If either is down, **stop** and report `BLOCKED: <which server> is not running`. Never start,
   restart or reconfigure a server yourself, and never read an env file.
 - **The servers must run the code you review.** kyron-app's dev server reloads by itself;
-  kyron-core's does not. For a kyron-core spec, compare the core process's start time
-  (`ps -o lstart= -p $(pgrep -f "kyron.cli serve" | head -1)`) with the committer date of
-  `head` (`git -C <repo> log -1 --format=%cI <head>`). Started before `head` → `BLOCKED: kyron-core
-  on :8787 is older than <head>, restart it`. Also check both checkouts are on the branch that
-  holds `head` (`git -C <repo> merge-base --is-ancestor <head> HEAD`).
+  kyron-core's does not, and `/healthz` reports no version, so prove it from the process. Find
+  the core process by the port it listens on, never by name alone (another matching process may
+  be alive): `PID=$(lsof -tiTCP:8787 -sTCP:LISTEN | head -1)`. No PID → `BLOCKED: nothing listens
+  on :8787`. Its command line (`ps -o args= -p $PID`) must be the core: `just serve` runs
+  `kyron.api:create_app`, `.cursor/start.sh` runs `kyron.cli serve`. Its working directory
+  (`lsof -a -p $PID -d cwd -Fn`, the `n` line; macOS has no `/proc`) must be the kyron-core
+  checkout `<core>` = `/Users/robin/Dev/Projects/kyron/kyron-core`, always kyron-core, even when
+  the spec lives in kyron-app (then `<repo>` is kyron-app and `<core>` is the other checkout). It
+  must have started after `<core>`'s HEAD last moved: compare `ps -o lstart= -p $PID` with the
+  date of the latest reflog entry (`git -C <core> reflog -1 --date=iso-strict --format=%gd`). A
+  commit date proves nothing here: `head` can be older than the server yet reach the checkout
+  after it started. Started before the last HEAD move → `BLOCKED: kyron-core on :8787 started
+  before <core>'s HEAD last moved, restart it`. HEAD and the reflog never see an uncommitted
+  edit, so prove the files too, two ways. No source file may be newer than the process:
+  `find <core>/src -name '*.py' -newermt "$(ps -o lstart= -p $PID)"` must exit `0` and print
+  nothing. Run it without a pipe and read its own exit status: a `find` that could not read a
+  directory prints nothing yet failed, and an empty answer from a failed search proves nothing.
+  And no file under `src` may be changed or deleted without a commit, since a deleted module
+  leaves no file for `find` to see: `git -C <core> status --porcelain -- src` must exit `0` and
+  print nothing. `find` prints a line → `BLOCKED: <core>/src changed after kyron-core on :8787
+  started, restart it`. `git status` prints a line → `BLOCKED: <core>/src has uncommitted
+  changes, commit or discard them, then restart kyron-core on :8787 after a commit`: a restart
+  alone leaves the change in place, and the next review blocks again. Run both checks every
+  time: an uncommitted edit made after the start fires both, and then the report carries the
+  `git status` line, never the restart-only one. Any check cannot run or exits non-zero (no `lstart`, no
+  `find -newermt`, `find` or `git status` failing) → block the same way: an unproven server is
+  a stale one.
+- **Each checkout by its own rule.** `head` lives only in the repo the spec belongs to: check it
+  there alone (`git -C <repo> merge-base --is-ancestor <head> HEAD`). The other checkout does not
+  hold that commit: run `git -C <other> fetch` first (a stale remote ref hides a behind count).
+  The fetch fails (network, auth) → **stop** and report `BLOCKED: git fetch failed in <other>`;
+  never read the behind count from a remote ref the fetch did not refresh. Then check it is on
+  its trunk (`git -C <other> branch --show-current`) and not behind it, counting the commits
+  directly rather than reading `status -sb`, which shows `[different]` instead of `[behind N]`
+  under `status.aheadBehind=false`: `git -C <other> rev-list --count HEAD..@{upstream}` must
+  print `0`. Its trunk has no upstream (that command fails) → **stop** and report
+  `BLOCKED: <other> has no upstream for its trunk`.
 - If the spec is in kyron-core only, the screens are still in kyron-app: review the app screens
   that show what the core now returns. Find them from the route or field the diff changed
   (`git grep` in kyron-app's `lib/core/` and `lib/data/`, then the pages that call them).
 - **Test kit:** `~/Dev/Projects/kyron/kyron-core/scripts/product-reviewer/` (versioned). Read its
   `README.md` first: it says how the local account is created. The account's login is the one
   local piece, `~/Dev/Projects/kyron/kyron-core/_local/product-reviewer/login.txt` (gitignored).
-  `login.txt` holds the url, email and password. **Never print the
+  No `login.txt` there, or no `node_modules/` in the kit → **stop** and report
+  `BLOCKED: no test account in kyron-core/_local/product-reviewer` (or `BLOCKED: kit not
+  installed, run npm install in kyron-core/scripts/product-reviewer`). `login.txt` holds the url,
+  email and password. **Never print the
   password**, never write it into your report or your memory, never pass it on a command line
   that echoes it.
 - The account is "Maya Probe", an invented German household with six months of data and
