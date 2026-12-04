@@ -127,6 +127,17 @@ For the approved issue `KYR-N` in repo `R`:
    Solo mode (exit 4) → no gate, continue.
 2. **Prepare.** `/next gogo NNNN` — harden the spec, plan it, harden the plan, until exec-ready.
    Keep only its final report line per spec.
+
+   **Freshness check (always, right before step 3).** Another spec may have landed since the
+   plan was hardened and changed the files it plans to edit. In `R`, on an up-to-date `main`:
+   - Read the plan's `**Hardened:** <date> against \`<sha>\`` line, and the files on its
+     `touches:` lines (drop the `(new)` notes).
+   - Run `git diff --name-only <sha>..HEAD -- <those files>`.
+   - Empty → go to step 3. This is the normal case and costs nothing else.
+   - Not empty → run `/harden` on the plan once, then step 3. Report it as one line:
+     `fresh: re-hardened — <n> touched files changed since <sha>`.
+   - No `Hardened` line, or the sha is unknown to git → run `/harden` on the plan once.
+   Never re-harden more than once per run: still unsure after that → stop and ask.
 3. **Build.** Write down `base = git rev-parse HEAD` on the integration branch, then `/exec NNNN`.
    A red card stops the run: report the card and its failing output in 10 lines, and stop.
    Say that the reservation stays on the spec and that `claim-spec NNNN --release` frees it if
@@ -173,6 +184,16 @@ For the approved issue `KYR-N` in repo `R`:
    - `Ready for promotion. Say "promote" to run /converge, or keep it on main.`
      When findings need a decision, say instead: `Waiting on the decisions above before
      promotion.`
+
+7. **Failure log (only when something went wrong) — do this before printing step 6's report,
+   and also when a run stops early.** A clean run writes nothing. If this run
+   had a red card, a merge conflict, a re-harden in the freshness check, a fix round, or the
+   human corrected you, append one line per event to
+   `~/Dev/Projects/kyron/.claude/run-failures.md` (local file, never committed):
+   `- YYYY-MM-DD · spec NNNN · repo R · <what happened> · cause: <one sentence>`
+   Then read the file. If the same kind of failure is already there once, add to the report a
+   proposed change to the process (a rule for `kyron/CLAUDE.md`, this file, or a check for
+   `/harden`), as a draft for the human to approve. Never apply it yourself.
 
 Only the human's "promote" runs `/converge` in `R`. After prod is green, `/tracker complete`
 runs from `/converge`; you never close the issue.
