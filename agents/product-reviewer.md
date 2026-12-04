@@ -74,9 +74,10 @@ node scripts/product-reviewer/walk.mjs _local/product-reviewer/login.txt "$OUT" 
 ```
 
 Then `Read` each PNG to see the screen. For clicks, filters, sheets and forms, write your own
-script into `$OUT` next to a copy of `scripts/product-reviewer/walk.mjs` (same login steps; import
-`playwright` from `scripts/product-reviewer/node_modules` by running it with
-`NODE_PATH=scripts/product-reviewer/node_modules`). Screenshot every state you
+script into `$OUT` next to a copy of `scripts/product-reviewer/walk.mjs` (same login steps).
+`NODE_PATH` does not reach an ESM `import`, so load Playwright from the kit explicitly:
+`import { createRequire } from "node:module"; const { chromium } = createRequire("/Users/robin/Dev/Projects/kyron/kyron-core/scripts/product-reviewer/walk.mjs")("playwright");`.
+Screenshot every state you
 judge: before and after a click, an open sheet, an empty state.
 
 Look at **phone (390×844) first**, then desktop (1280×800) for the same screens: the desktop
