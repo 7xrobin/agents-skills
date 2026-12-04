@@ -59,16 +59,21 @@ When the human brings a request that has no Linear issue yet:
 1. **Shape.** If the request is vague (no clear need, no user, no "done"), spawn one
    `product-manager` subagent with `product-management:product-brainstorming` to sharpen it,
    and bring back at most 10 lines. If the request is already concrete, skip this.
-2. **Split.** One issue per deliverable a person can check. When a need spans repos, name which
-   repo owns which part. A part that depends on another repo's contract is its own later step,
-   never a blocker of the part that can ship now.
+2. **Split.** One issue per deliverable a person can check. When a need spans repos, the default
+   is **one** issue for both: title prefix `[BE+FE]`, labels `repo:core` and `repo:app`, and each
+   repo's spec names that same issue. Split it into a `[BE]` and an `[FE]` issue only when the
+   parts have different owners or ship at different times; then relate the two (`relatedTo`).
+   A one-repo issue is `[BE]` (kyron-core) or `[FE]` (kyron-app). A part that depends on another
+   repo's contract is its own later step, never a blocker of the part that can ship now.
 3. **Check for duplicates.** List the issues in the target Linear project (and search by key
    words). A match → show it and ask whether to reuse it.
 4. **Draft.** For each issue: title, project, the need in plain words, and the open questions.
    **Never** the implementation, file paths, spec numbers or plan names. Show all drafts and the
    proposed initial status, then **stop**.
 5. **Create.** Only after the human approves ("ok", "create them", or edits): create exactly the
-   approved text. Keep the keys.
+   approved text, with **assignee** = the person who will own the spec (the `tracker_user` of
+   their handle: `claude-team -C <repo> get <handle> tracker_user`). Never create an issue with
+   no assignee. Keep the keys.
 6. **Spec each one**, one repo at a time, following `kyron/CLAUDE.md` "Creating a spec": `main`,
    `git pull --ff-only origin main`, next number from both `docs/specs/*.md` and the index,
    `/spec` with the issue's need and open questions as the topic and `linear: [KYR-N]` in the
