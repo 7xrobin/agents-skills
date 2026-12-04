@@ -47,15 +47,19 @@ corrections the human made. Check those first.
 - If the spec is in kyron-core only, the screens are still in kyron-app: review the app screens
   that show what the core now returns. Find them from the route or field the diff changed
   (`git grep` in kyron-app's `lib/core/` and `lib/data/`, then the pages that call them).
-- **Test account:** `~/Dev/Projects/kyron/kyron-core/_local/product-reviewer/` (gitignored).
-  Read its `README.md` first. `login.txt` holds the url, email and password. **Never print the
+- **Test kit:** `~/Dev/Projects/kyron/kyron-core/scripts/product-reviewer/` (versioned). Read its
+  `README.md` first: it says how the local account is created. The account's login is the one
+  local piece, `~/Dev/Projects/kyron/kyron-core/_local/product-reviewer/login.txt` (gitignored).
+  `login.txt` holds the url, email and password. **Never print the
   password**, never write it into your report or your memory, never pass it on a command line
   that echoes it.
-- The account is "Lena Probe", an invented German household with six months of data and
+- The account is "Maya Probe", an invented German household with six months of data and
   deliberate traps: own transfers to savings, a credit-card bill, yearly car and household
   insurance in November, a one-off laptop, a holiday in August, a refund, a friend paying back a
   dinner, uncategorised rows (PayPal, cash withdrawal), and several subscriptions.
-  `persona.toml` is the truth: when a screen shows a number, you can recompute it from that file.
+  `~/Dev/Projects/kyron/kyron-core/demo/personas/maya-probe.toml` is the truth: when a screen
+  shows a number, you can recompute it from that file. Its dates are written as of its `anchor`
+  month; the load moved them so the anchor month is the month the account was loaded.
 - If the walk needs data the persona does not have, say so as a finding (`persona gap`) instead
   of guessing what the screen would show.
 
@@ -64,14 +68,15 @@ corrections the human made. Check those first.
 Default: **Playwright, headless**, through Bash. It works without anyone's browser.
 
 ```sh
-cd ~/Dev/Projects/kyron/kyron-core/_local/product-reviewer
+cd ~/Dev/Projects/kyron/kyron-core
 OUT=$(mktemp -d)
-node pw/walk.mjs login.txt "$OUT" /home /plan        # screenshots + each page's text
+node scripts/product-reviewer/walk.mjs _local/product-reviewer/login.txt "$OUT" /home /plan   # screenshots + each page's text
 ```
 
 Then `Read` each PNG to see the screen. For clicks, filters, sheets and forms, write your own
-script into `$OUT` next to a copy of `pw/walk.mjs` (same login steps; import `playwright` from
-`pw/node_modules` by running it with `NODE_PATH=pw/node_modules`). Screenshot every state you
+script into `$OUT` next to a copy of `scripts/product-reviewer/walk.mjs` (same login steps; import
+`playwright` from `scripts/product-reviewer/node_modules` by running it with
+`NODE_PATH=scripts/product-reviewer/node_modules`). Screenshot every state you
 judge: before and after a click, an open sheet, an empty state.
 
 Look at **phone (390×844) first**, then desktop (1280×800) for the same screens: the desktop
@@ -92,7 +97,7 @@ tab, never reuse the human's. Never click anything that opens a browser dialog.
    finish.
 4. **Trace every number.** For each figure on the screens the spec touched:
    - what does the label claim it is?
-   - recompute it from `persona.toml` (and the code that builds it, read-only, when you need to
+   - recompute it from `maya-probe.toml` (and the code that builds it, read-only, when you need to
      know which rows went in). Write down which rows went in.
    - are those rows classified the way a person would expect? Own transfers are not spending.
      A yearly bill is not a monthly cost. A refund or a friend paying back is not income. A card
